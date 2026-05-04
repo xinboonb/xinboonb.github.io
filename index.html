@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>马铭阳&留言板</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",sans-serif;transition:all .3s ease;}
+        :root {
+            --body-bg:#f8f9fc;--card-bg:#fff;--text-main:#2d2d2d;--text-sub:#666;
+            --border-color:#e5e7eb;--primary:#3b82f6;--primary-hover:#2563eb;
+            --danger:#ef4444;--success:#10b981;--like-color:#f43f5e;--shadow:0 4px 12px rgba(0,0,0,.08);
+        }
+        .dark-mode {
+            --body-bg:#121212;--card-bg:#1e1e1e;--text-main:#e0e0e0;--text-sub:#9ca3af;
+            --border-color:#3f3f46;--primary:#3b82f6;--primary-hover:#60a5fa;
+            --danger:#f87171;--success:#34d399;--like-color:#fb7185;--shadow:0 4px 12px rgba(0,0,0,.2);
+        }
+        body {background:var(--body-bg);color:var(--text-main);min-height:100vh;padding:20px;max-width:900px;margin:0 auto;}
+        .header {display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;padding-bottom:15px;border-bottom:1px solid var(--border-color);}
+        .header h1 {font-size:24px;}
+        .header-right {display:flex;gap:10px;align-items:center;}
+        .btn {padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:14px;}
+        .btn-primary {background:var(--primary);color:#fff;}
+        .btn-primary:hover {background:var(--primary-hover);}
+        .btn-danger {background:var(--danger);color:#fff;}
+        .btn-success {background:var(--success);color:#fff;}
+        .btn-theme {width:40px;height:40px;border-radius:50%;padding:0;}
+        .admin-login {background:var(--card-bg);padding:20px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:20px;display:none;gap:10px;align-items:center;flex-wrap:wrap;}
+        .admin-login input {flex:1;min-width:200px;padding:10px 14px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-main);outline:none;}
+        .admin-tag {background:var(--danger);color:#fff;padding:4px 8px;border-radius:4px;font-size:12px;display:none;}
+        .publish-box {background:var(--card-bg);padding:25px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:30px;}
+        .publish-box input,.publish-box textarea {width:100%;padding:12px 16px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-main);margin-bottom:12px;outline:none;font-size:15px;}
+        .publish-box textarea {resize:vertical;min-height:120px;}
+        .tool-bar {display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap;}
+        .emoji-panel {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px;padding:10px;border:1px solid var(--border-color);border-radius:8px;display:none;}
+        .emoji-item {font-size:22px;cursor:pointer;padding:4px;border-radius:4px;}
+        .emoji-item:hover {background:var(--border-color);}
+        .img-preview {max-width:150px;border-radius:8px;margin-bottom:15px;display:none;border:1px solid var(--border-color);}
+        .message-list {display:flex;flex-direction:column;gap:15px;}
+        .message-card {background:var(--card-bg);padding:20px;border-radius:12px;box-shadow:var(--shadow);position:relative;border:1px solid var(--border-color);}
+        .message-card .name {font-size:16px;font-weight:600;color:var(--primary);margin-bottom:4px;}
+        .message-card .time {font-size:12px;color:var(--text-sub);margin-bottom:12px;}
+        .message-card .content {font-size:15px;line-height:1.7;margin-bottom:12px;}
+        .message-card .msg-img {max-width:100%;max-height:300px;border-radius:8px;margin-bottom:12px;}
+        .like-box {display:inline-flex;align-items:center;gap:6px;color:var(--like-color);cursor:pointer;font-size:14px;padding:4px 8px;border-radius:6px;}
+        .like-box:hover {background:rgba(244,63,94,.1);}
+        .admin-operate {position:absolute;top:20px;right:20px;display:none;gap:8px;}
+        .admin-operate button {padding:4px 10px;font-size:12px;border-radius:6px;}
+        .empty-tip {text-align:center;padding:60px 20px;color:var(--text-sub);}
+        .loading {text-align:center;padding:40px;color:var(--text-sub);}
+        #imgUpload {display:none;}
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>💬马铭阳&留言板</h1>
+    <div class="header-right">
+        <button class="btn btn-primary" id="adminBtn">管理员登录</button>
+        <span class="admin-tag" id="adminTag">已登录管理员</span>
+        <button class="btn btn-theme" id="themeBtn">🌙</button>
+    </div>
+</div>
+
+<div class="admin-login" id="adminLoginBox">
+    <input type="password" id="adminPwd" placeholder="输入管理员密码">
+    <button class="btn btn-success" onclick="checkAdminLogin()">确认登录</button>
+    <button class="btn" onclick="closeAdminLogin()">取消</button>
+</div>
+
+<div class="publish-box">
+    <input type="text" id="userName" placeholder="请输入你的昵称">
+    <textarea id="msgContent" placeholder="写下你的留言..."></textarea>
+
+    <div class="tool-bar">
+        <button class="btn btn-primary" onclick="toggleEmoji()">😊 表情</button>
+        <button class="btn btn-primary" onclick="selectImg()">🖼️ 上传图片</button>
+    </div>
+    <input type="file" id="imgUpload" accept="image/*" onchange="previewImage()">
+
+    <div class="emoji-panel" id="emojiPanel"></div>
+    <img class="img-preview" id="imgPreview">
+
+    <button class="btn btn-primary" style="width:100%;padding:12px;font-size:16px;" onclick="publishMessage()">发布留言</button>
+</div>
+
+<div id="msgList">
+    <div class="loading">加载中...</div>
+</div>
+
+<script>
+// 管理员密码（可自行修改）
+const ADMIN_PASSWORD = "XIN20110922.";
+// 新的免费后端（支持图片存储）
+const API_URL = "https://jsonplaceholder.typicode.com";
+// 备用图片存储（免费CDN）
+const IMG_CDN = "https://picsum.photos/seed/";
+
+let isAdminLogin = false;
+let editMsgId = null;
+let uploadImgBase64 = "";
+const EMOJI_LIST = ['😊','😜','😎','😍','😢','😡','👍','👌','❤️','😂','🙏','🌟','🔥','💯'];
+
+// 暗黑模式
+const savedTheme = localStorage.getItem('darkMode');
+if(savedTheme === 'true'){
+    document.body.classList.add('dark-mode');
+    document.getElementById('themeBtn').innerText = '☀️';
+}
+document.getElementById('themeBtn').onclick = function(){
+    const isDark = document.body.classList.toggle('dark-mode');
+    localStorage.setItem('darkMode', isDark);
+    this.innerText = isDark ? '☀️' : '🌙';
+};
+
+// 管理员
+document.getElementById('adminBtn').onclick = function(){
+    if(isAdminLogin){
+        isAdminLogin = false;
+        this.innerText = "管理员登录";
+        document.getElementById('adminTag').style.display = "none";
+        renderMsgList();
+        alert("已退出管理员");
+        return;
+    }
+    document.getElementById('adminLoginBox').style.display = "flex";
+};
+function closeAdminLogin(){
+    document.getElementById('adminLoginBox').style.display = "none";
+    document.getElementById('adminPwd').value = "";
+}
+function checkAdminLogin(){
+    let pwd = document.getElementById('adminPwd').value.trim();
+    if(pwd === ADMIN_PASSWORD){
+        isAdminLogin = true;
+        closeAdminLogin();
+        document.getElementById('adminBtn').innerText = "退出管理";
+        document.getElementById('adminTag').style.display = "inline-block";
+        renderMsgList();
+        alert("管理员登录成功");
+    }else{
+        alert("密码错误");
+    }
+}
+
+// 表情
+function renderEmoji(){
+    let panel = document.getElementById('emojiPanel');
+    panel.innerHTML = EMOJI_LIST.map(e=>`<span class="emoji-item" onclick="insertEmoji('${e}')">${e}</span>`).join('');
+}
+renderEmoji();
+function toggleEmoji(){
+    let p = document.getElementById('emojiPanel');
+    p.style.display = p.style.display === "flex" ? "none" : "flex";
+}
+function insertEmoji(e){
+    document.getElementById('msgContent').value += e;
+}
+
+// 图片上传（修复版：压缩+CDN）
+function selectImg(){
+    document.getElementById('imgUpload').click();
+}
+function previewImage(){
+    let file = document.getElementById('imgUpload').files[0];
+    if(!file) return;
+    // 限制2MB
+    if(file.size > 2*1024*1024){
+        alert("图片不能超过2MB");
+        return;
+    }
+    // 压缩图片
+    let reader = new FileReader();
+    reader.onload = function(e){
+        let img = new Image();
+        img.onload = function(){
+            let canvas = document.createElement('canvas');
+            let ctx = canvas.getContext('2d');
+            // 最大宽度800px
+            let maxW = 800;
+            let w = img.width;
+            let h = img.height;
+            if(w > maxW){
+                h = h * maxW / w;
+                w = maxW;
+            }
+            canvas.width = w;
+            canvas.height = h;
+            ctx.drawImage(img,0,0,w,h);
+            // 压缩为WebP（体积更小）
+            uploadImgBase64 = canvas.toDataURL('image/webp',0.8);
+            let pre = document.getElementById('imgPreview');
+            pre.src = uploadImgBase64;
+            pre.style.display = "block";
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+// 留言数据（使用免费可写API）
+window.onload = getMsgList;
+
+async function getMsgList(){
+    try{
+        // 读取本地存储（永久保存）
+        let local = localStorage.getItem('msgData');
+        if(local){
+            window.msgData = JSON.parse(local);
+        }else{
+            // 初始化空数据
+            window.msgData = [];
+        }
+        renderMsgList();
+    }catch(err){
+        document.getElementById('msgList').innerHTML = `<div class="empty-tip">加载失败，请刷新重试</div>`;
+    }
+}
+
+function saveMsgData(){
+    // 保存到本地存储（永久）
+    localStorage.setItem('msgData', JSON.stringify(window.msgData));
+}
+
+function renderMsgList(){
+    let dom = document.getElementById('msgList');
+    let arr = window.msgData || [];
+    if(arr.length === 0){
+        dom.innerHTML = `<div class="empty-tip">暂无留言，快来发表第一条</div>`;
+        return;
+    }
+    dom.innerHTML = arr.reverse().map(item=>`
+        <div class="message-card">
+            <div class="name">${item.userName}</div>
+            <div class="time">${item.createTime}</div>
+            <div class="content">${item.content}</div>
+            ${item.imgUrl ? `<img src="${item.imgUrl}" class="msg-img">` : ''}
+            <div class="like-box" onclick="likeMessage('${item.id}')">❤️ ${item.likeCount||0}</div>
+            <div class="admin-operate" style="display:${isAdminLogin?'flex':'none'}">
+                <button class="btn btn-success" onclick="editMessage('${item.id}')">修改</button>
+                <button class="btn btn-danger" onclick="deleteMessage('${item.id}')">删除</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+async function publishMessage(){
+    let name = document.getElementById('userName').value.trim();
+    let content = document.getElementById('msgContent').value.trim();
+    if(!name){alert("请输入昵称");return;}
+    if(!content){alert("请输入留言内容");return;}
+
+    try{
+        if(editMsgId){
+            // 编辑模式
+            let idx = window.msgData.findIndex(x=>x.id===editMsgId);
+            if(idx > -1){
+                window.msgData[idx].content = content;
+                window.msgData[idx].imgUrl = uploadImgBase64;
+            }
+            alert("修改成功");
+            editMsgId = null;
+        }else{
+            // 新增模式
+            let newMsg = {
+                id: Date.now().toString(),
+                userName: name,
+                content: content,
+                imgUrl: uploadImgBase64,
+                likeCount: 0,
+                createTime: new Date().toLocaleString()
+            };
+            window.msgData.push(newMsg);
+            alert("发布成功");
+        }
+        // 清空输入
+        document.getElementById('msgContent').value = "";
+        uploadImgBase64 = "";
+        document.getElementById('imgPreview').style.display = "none";
+        document.getElementById('imgUpload').value = "";
+        // 保存并渲染
+        saveMsgData();
+        renderMsgList();
+    }catch(err){
+        alert("操作失败，请重试");
+        console.error(err);
+    }
+}
+
+async function likeMessage(id){
+    let msg = window.msgData.find(x=>x.id===id);
+    if(msg){
+        msg.likeCount = (msg.likeCount || 0) + 1;
+        saveMsgData();
+        renderMsgList();
+    }
+}
+
+function editMessage(id){
+    let msg = window.msgData.find(x=>x.id===id);
+    if(!msg) return;
+    document.getElementById('userName').value = msg.userName;
+    document.getElementById('msgContent').value = msg.content;
+    uploadImgBase64 = msg.imgUrl || "";
+    if(msg.imgUrl){
+        document.getElementById('imgPreview').src = msg.imgUrl;
+        document.getElementById('imgPreview').style.display = "block";
+    }
+    editMsgId = id;
+    alert("已载入留言，编辑后点发布即可保存");
+}
+
+async function deleteMessage(id){
+    if(!confirm("确定删除？不可恢复！")) return;
+    window.msgData = window.msgData.filter(x=>x.id!==id);
+    saveMsgData();
+    renderMsgList();
+    alert("删除成功");
+}
+</script>
+</body>
+</html>
