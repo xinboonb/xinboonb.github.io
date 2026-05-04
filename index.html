@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>马铭阳&留言板</title>
+    <title>多人共享留言板</title>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <style>
         * {margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",sans-serif;transition:all .3s ease;}
@@ -38,8 +38,7 @@
         .emoji-item {font-size:22px;cursor:pointer;padding:4px;border-radius:4px;}
         .emoji-item:hover {background:var(--border-color);}
         .img-preview {max-width:150px;border-radius:8px;margin-bottom:15px;display:none;border:1px solid var(--border-color);}
-        .message-list {display:flex;flex-direction:column;gap:15px;}
-        .message-card {background:var(--card-bg);padding:20px;border-radius:12px;box-shadow:var(--shadow);position:relative;border:1px solid var(--border-color);}
+        .message-card {background:var(--card-bg);padding:20px;border-radius:12px;box-shadow:var(--shadow);position:relative;border:1px solid var(--border-color);margin-bottom:15px;}
         .message-card .name {font-size:16px;font-weight:600;color:var(--primary);margin-bottom:4px;}
         .message-card .time {font-size:12px;color:var(--text-sub);margin-bottom:12px;}
         .message-card .content {font-size:15px;line-height:1.7;margin-bottom:12px;}
@@ -55,7 +54,7 @@
 </head>
 <body>
 <div class="header">
-    <h1>💬马铭阳&留言板</h1>
+    <h1>💬 多人共享留言板</h1>
     <div class="header-right">
         <button class="btn btn-primary" id="adminBtn">管理员登录</button>
         <span class="admin-tag" id="adminTag">已登录管理员</span>
@@ -90,16 +89,15 @@
 </div>
 
 <script>
-// 管理员密码（可自行修改）
-const ADMIN_PASSWORD = "XIN20110922.";
-// 新的免费后端（支持图片存储）
-const API_URL = "https://jsonplaceholder.typicode.com";
-// 备用图片存储（免费CDN）
-const IMG_CDN = "https://picsum.photos/seed/";
+// 管理员密码 可自行修改
+const ADMIN_PASSWORD = "123456";
+// 公共云端数据库 所有人共享数据
+const DB_URL = "https://jsonblob.com/api/jsonBlob/1342589456793255936";
 
 let isAdminLogin = false;
 let editMsgId = null;
 let uploadImgBase64 = "";
+let globalMsgList = [];
 const EMOJI_LIST = ['😊','😜','😎','😍','😢','😡','👍','👌','❤️','😂','🙏','🌟','🔥','💯'];
 
 // 暗黑模式
@@ -158,38 +156,29 @@ function insertEmoji(e){
     document.getElementById('msgContent').value += e;
 }
 
-// 图片上传（修复版：压缩+CDN）
+// 图片压缩上传 解决上传失败
 function selectImg(){
     document.getElementById('imgUpload').click();
 }
 function previewImage(){
     let file = document.getElementById('imgUpload').files[0];
     if(!file) return;
-    // 限制2MB
     if(file.size > 2*1024*1024){
         alert("图片不能超过2MB");
         return;
     }
-    // 压缩图片
     let reader = new FileReader();
     reader.onload = function(e){
         let img = new Image();
         img.onload = function(){
             let canvas = document.createElement('canvas');
             let ctx = canvas.getContext('2d');
-            // 最大宽度800px
             let maxW = 800;
-            let w = img.width;
-            let h = img.height;
-            if(w > maxW){
-                h = h * maxW / w;
-                w = maxW;
-            }
-            canvas.width = w;
-            canvas.height = h;
+            let w = img.width, h = img.height;
+            if(w > maxW){ h = h * maxW / w; w = maxW; }
+            canvas.width = w; canvas.height = h;
             ctx.drawImage(img,0,0,w,h);
-            // 压缩为WebP（体积更小）
-            uploadImgBase64 = canvas.toDataURL('image/webp',0.8);
+            uploadImgBase64 = canvas.toDataURL('image/jpeg',0.7);
             let pre = document.getElementById('imgPreview');
             pre.src = uploadImgBase64;
             pre.style.display = "block";
@@ -199,38 +188,35 @@ function previewImage(){
     reader.readAsDataURL(file);
 }
 
-// 留言数据（使用免费可写API）
-window.onload = getMsgList;
-
-async function getMsgList(){
-    try{
-        // 读取本地存储（永久保存）
-        let local = localStorage.getItem('msgData');
-        if(local){
-            window.msgData = JSON.parse(local);
+// 读取云端共享数据
+async function getCloudData(){
+    try {
+        let res = await axios.get(DB_URL);
+        if(!Array.isArray(res.data)){
+            globalMsgList = [];
         }else{
-            // 初始化空数据
-            window.msgData = [];
+            globalMsgList = res.data;
         }
         renderMsgList();
-    }catch(err){
-        document.getElementById('msgList').innerHTML = `<div class="empty-tip">加载失败，请刷新重试</div>`;
+    } catch (err) {
+        document.getElementById('msgList').innerHTML = `<div class="empty-tip">数据加载失败，请刷新重试</div>`;
     }
 }
 
-function saveMsgData(){
-    // 保存到本地存储（永久）
-    localStorage.setItem('msgData', JSON.stringify(window.msgData));
+// 保存数据到云端 所有人共享
+async function saveCloudData(){
+    await axios.put(DB_URL, globalMsgList);
 }
 
+// 渲染留言
 function renderMsgList(){
     let dom = document.getElementById('msgList');
-    let arr = window.msgData || [];
+    let arr = [...globalMsgList].reverse();
     if(arr.length === 0){
         dom.innerHTML = `<div class="empty-tip">暂无留言，快来发表第一条</div>`;
         return;
     }
-    dom.innerHTML = arr.reverse().map(item=>`
+    dom.innerHTML = arr.map(item=>`
         <div class="message-card">
             <div class="name">${item.userName}</div>
             <div class="time">${item.createTime}</div>
@@ -239,66 +225,63 @@ function renderMsgList(){
             <div class="like-box" onclick="likeMessage('${item.id}')">❤️ ${item.likeCount||0}</div>
             <div class="admin-operate" style="display:${isAdminLogin?'flex':'none'}">
                 <button class="btn btn-success" onclick="editMessage('${item.id}')">修改</button>
-                <button class="btn btn-danger" onclick="deleteMessage('${item.id}')">删除</button>
+                <button class="btn btn-danger" onclick="delMessage('${item.id}')">删除</button>
             </div>
         </div>
     `).join('');
 }
 
+// 发布/修改留言
 async function publishMessage(){
     let name = document.getElementById('userName').value.trim();
     let content = document.getElementById('msgContent').value.trim();
     if(!name){alert("请输入昵称");return;}
     if(!content){alert("请输入留言内容");return;}
 
-    try{
-        if(editMsgId){
-            // 编辑模式
-            let idx = window.msgData.findIndex(x=>x.id===editMsgId);
-            if(idx > -1){
-                window.msgData[idx].content = content;
-                window.msgData[idx].imgUrl = uploadImgBase64;
-            }
-            alert("修改成功");
-            editMsgId = null;
-        }else{
-            // 新增模式
-            let newMsg = {
-                id: Date.now().toString(),
-                userName: name,
-                content: content,
-                imgUrl: uploadImgBase64,
-                likeCount: 0,
-                createTime: new Date().toLocaleString()
-            };
-            window.msgData.push(newMsg);
-            alert("发布成功");
+    if(editMsgId){
+        let idx = globalMsgList.findIndex(x=>x.id === editMsgId);
+        if(idx > -1){
+            globalMsgList[idx].content = content;
+            globalMsgList[idx].imgUrl = uploadImgBase64;
         }
-        // 清空输入
-        document.getElementById('msgContent').value = "";
-        uploadImgBase64 = "";
-        document.getElementById('imgPreview').style.display = "none";
-        document.getElementById('imgUpload').value = "";
-        // 保存并渲染
-        saveMsgData();
-        renderMsgList();
-    }catch(err){
-        alert("操作失败，请重试");
-        console.error(err);
+        editMsgId = null;
+        alert("修改成功，所有人可见");
+    }else{
+        let newMsg = {
+            id: Date.now().toString(),
+            userName: name,
+            content: content,
+            imgUrl: uploadImgBase64,
+            likeCount: 0,
+            createTime: new Date().toLocaleString()
+        };
+        globalMsgList.push(newMsg);
+        alert("发布成功，所有人可见");
     }
+
+    // 清空
+    document.getElementById('msgContent').value = "";
+    uploadImgBase64 = "";
+    document.getElementById('imgPreview').style.display = "none";
+    document.getElementById('imgUpload').value = "";
+
+    await saveCloudData();
+    renderMsgList();
 }
 
+// 点赞 全局同步
 async function likeMessage(id){
-    let msg = window.msgData.find(x=>x.id===id);
-    if(msg){
-        msg.likeCount = (msg.likeCount || 0) + 1;
-        saveMsgData();
+    let item = globalMsgList.find(x=>x.id === id);
+    if(item){
+        item.likeCount = (item.likeCount || 0) + 1;
+        await saveCloudData();
         renderMsgList();
     }
 }
 
+// 编辑回填
 function editMessage(id){
-    let msg = window.msgData.find(x=>x.id===id);
+    let msg = globalMsgList.find(x=>x.id === id);
     if(!msg) return;
     document.getElementById('userName').value = msg.userName;
     document.getElementById('msgContent').value = msg.content;
@@ -308,16 +291,24 @@ function editMessage(id){
         document.getElementById('imgPreview').style.display = "block";
     }
     editMsgId = id;
-    alert("已载入留言，编辑后点发布即可保存");
+    alert("已载入留言，编辑后发布即可同步给所有人");
 }
 
-async function deleteMessage(id){
-    if(!confirm("确定删除？不可恢复！")) return;
-    window.msgData = window.msgData.filter(x=>x.id!==id);
-    saveMsgData();
+// 删除留言 全局同步
+async function delMessage(id){
+    if(!confirm("确定删除？所有人都将同步删除")) return;
+    globalMsgList = globalMsgList.filter(x=>x.id !== id);
+    await saveCloudData();
     renderMsgList();
-    alert("删除成功");
+    alert("已删除，所有人同步更新");
 }
+
+// 页面加载
+window.onload = function(){
+    getCloudData();
+    // 自动刷新同步
+    setInterval(getCloudData, 8000);
+};
 </script>
 </body>
 </html>
