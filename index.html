@@ -3,318 +3,647 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>多人共享留言板</title>
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <style>
-        * {margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",sans-serif;transition:all .3s ease;}
-        :root {
-            --body-bg:#f8f9fc;--card-bg:#fff;--text-main:#2d2d2d;--text-sub:#666;
-            --border-color:#e5e7eb;--primary:#3b82f6;--primary-hover:#2563eb;
-            --danger:#ef4444;--success:#10b981;--like-color:#f43f5e;--shadow:0 4px 12px rgba(0,0,0,.08);
+    <title>多人在线留言板</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        secondary: '#10B981',
+                        accent: '#F59E0B',
+                        light: '#F3F4F6',
+                        dark: '#1F2937',
+                        'text-primary': '#111827',
+                        'text-secondary': '#6B7280'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'pulse-light': 'pulseLight 2s infinite'
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' }
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' }
+                        },
+                        pulseLight: {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '0.7' }
+                        }
+                    }
+                }
+            }
         }
-        .dark-mode {
-            --body-bg:#121212;--card-bg:#1e1e1e;--text-main:#e0e0e0;--text-sub:#9ca3af;
-            --border-color:#3f3f46;--primary:#3b82f6;--primary-hover:#60a5fa;
-            --danger:#f87171;--success:#34d399;--like-color:#fb7185;--shadow:0 4px 12px rgba(0,0,0,.2);
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass-effect {
+                @apply bg-white bg-opacity-80 backdrop-blur-md;
+            }
+            .card-hover {
+                @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1;
+            }
+            .btn-primary {
+                @apply bg-primary text-white px-4 py-2 rounded-lg hover:bg-opacity-90 transition-all duration-300 focus:ring-2 focus:ring-primary focus:ring-opacity-50 focus:outline-none;
+            }
+            .btn-secondary {
+                @apply border border-primary text-primary px-4 py-2 rounded-lg hover:bg-primary hover:text-white transition-all duration-300 focus:ring-2 focus:ring-primary focus:ring-opacity-50 focus:outline-none;
+            }
+            .btn-icon {
+                @apply p-2 rounded-full hover:bg-light transition-all duration-300;
+            }
+            .input-field {
+                @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-300 focus:outline-none;
+            }
+            .reaction-btn {
+                @apply flex items-center gap-1 px-2 py-1 rounded-full text-sm transition-all duration-300;
+            }
+            .reaction-btn-active {
+                @apply bg-light;
+            }
         }
-        body {background:var(--body-bg);color:var(--text-main);min-height:100vh;padding:20px;max-width:900px;margin:0 auto;}
-        .header {display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;padding-bottom:15px;border-bottom:1px solid var(--border-color);}
-        .header h1 {font-size:24px;}
-        .header-right {display:flex;gap:10px;align-items:center;}
-        .btn {padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:14px;}
-        .btn-primary {background:var(--primary);color:#fff;}
-        .btn-primary:hover {background:var(--primary-hover);}
-        .btn-danger {background:var(--danger);color:#fff;}
-        .btn-success {background:var(--success);color:#fff;}
-        .btn-theme {width:40px;height:40px;border-radius:50%;padding:0;}
-        .admin-login {background:var(--card-bg);padding:20px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:20px;display:none;gap:10px;align-items:center;flex-wrap:wrap;}
-        .admin-login input {flex:1;min-width:200px;padding:10px 14px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-main);outline:none;}
-        .admin-tag {background:var(--danger);color:#fff;padding:4px 8px;border-radius:4px;font-size:12px;display:none;}
-        .publish-box {background:var(--card-bg);padding:25px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:30px;}
-        .publish-box input,.publish-box textarea {width:100%;padding:12px 16px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-main);margin-bottom:12px;outline:none;font-size:15px;}
-        .publish-box textarea {resize:vertical;min-height:120px;}
-        .tool-bar {display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap;}
-        .emoji-panel {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px;padding:10px;border:1px solid var(--border-color);border-radius:8px;display:none;}
-        .emoji-item {font-size:22px;cursor:pointer;padding:4px;border-radius:4px;}
-        .emoji-item:hover {background:var(--border-color);}
-        .img-preview {max-width:150px;border-radius:8px;margin-bottom:15px;display:none;border:1px solid var(--border-color);}
-        .message-card {background:var(--card-bg);padding:20px;border-radius:12px;box-shadow:var(--shadow);position:relative;border:1px solid var(--border-color);margin-bottom:15px;}
-        .message-card .name {font-size:16px;font-weight:600;color:var(--primary);margin-bottom:4px;}
-        .message-card .time {font-size:12px;color:var(--text-sub);margin-bottom:12px;}
-        .message-card .content {font-size:15px;line-height:1.7;margin-bottom:12px;}
-        .message-card .msg-img {max-width:100%;max-height:300px;border-radius:8px;margin-bottom:12px;}
-        .like-box {display:inline-flex;align-items:center;gap:6px;color:var(--like-color);cursor:pointer;font-size:14px;padding:4px 8px;border-radius:6px;}
-        .like-box:hover {background:rgba(244,63,94,.1);}
-        .admin-operate {position:absolute;top:20px;right:20px;display:none;gap:8px;}
-        .admin-operate button {padding:4px 10px;font-size:12px;border-radius:6px;}
-        .empty-tip {text-align:center;padding:60px 20px;color:var(--text-sub);}
-        .loading {text-align:center;padding:40px;color:var(--text-sub);}
-        #imgUpload {display:none;}
     </style>
 </head>
-<body>
-<div class="header">
-    <h1>💬 多人共享留言板</h1>
-    <div class="header-right">
-        <button class="btn btn-primary" id="adminBtn">管理员登录</button>
-        <span class="admin-tag" id="adminTag">已登录管理员</span>
-        <button class="btn btn-theme" id="themeBtn">🌙</button>
-    </div>
-</div>
-
-<div class="admin-login" id="adminLoginBox">
-    <input type="password" id="adminPwd" placeholder="输入管理员密码">
-    <button class="btn btn-success" onclick="checkAdminLogin()">确认登录</button>
-    <button class="btn" onclick="closeAdminLogin()">取消</button>
-</div>
-
-<div class="publish-box">
-    <input type="text" id="userName" placeholder="请输入你的昵称">
-    <textarea id="msgContent" placeholder="写下你的留言..."></textarea>
-
-    <div class="tool-bar">
-        <button class="btn btn-primary" onclick="toggleEmoji()">😊 表情</button>
-        <button class="btn btn-primary" onclick="selectImg()">🖼️ 上传图片</button>
-    </div>
-    <input type="file" id="imgUpload" accept="image/*" onchange="previewImage()">
-
-    <div class="emoji-panel" id="emojiPanel"></div>
-    <img class="img-preview" id="imgPreview">
-
-    <button class="btn btn-primary" style="width:100%;padding:12px;font-size:16px;" onclick="publishMessage()">发布留言</button>
-</div>
-
-<div id="msgList">
-    <div class="loading">加载中...</div>
-</div>
-
-<script>
-// 管理员密码 可自行修改
-const ADMIN_PASSWORD = "123456";
-// 更换为国内稳定的公共存储接口（无需注册）
-const DB_URL = "https://api.jsonbin.io/v3/b/6639b342e41b45741d7c8e9";
-const DB_KEY = "$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi";
-
-let isAdminLogin = false;
-let editMsgId = null;
-let uploadImgBase64 = "";
-let globalMsgList = [];
-const EMOJI_LIST = ['😊','😜','😎','😍','😢','😡','👍','👌','❤️','😂','🙏','🌟','🔥','💯'];
-
-// 暗黑模式
-const savedTheme = localStorage.getItem('darkMode');
-if(savedTheme === 'true'){
-    document.body.classList.add('dark-mode');
-    document.getElementById('themeBtn').innerText = '☀️';
-}
-document.getElementById('themeBtn').onclick = function(){
-    const isDark = document.body.classList.toggle('dark-mode');
-    localStorage.setItem('darkMode', isDark);
-    this.innerText = isDark ? '☀️' : '🌙';
-};
-
-// 管理员
-document.getElementById('adminBtn').onclick = function(){
-    if(isAdminLogin){
-        isAdminLogin = false;
-        this.innerText = "管理员登录";
-        document.getElementById('adminTag').style.display = "none";
-        renderMsgList();
-        alert("已退出管理员");
-        return;
-    }
-    document.getElementById('adminLoginBox').style.display = "flex";
-};
-function closeAdminLogin(){
-    document.getElementById('adminLoginBox').style.display = "none";
-    document.getElementById('adminPwd').value = "";
-}
-function checkAdminLogin(){
-    let pwd = document.getElementById('adminPwd').value.trim();
-    if(pwd === ADMIN_PASSWORD){
-        isAdminLogin = true;
-        closeAdminLogin();
-        document.getElementById('adminBtn').innerText = "退出管理";
-        document.getElementById('adminTag').style.display = "inline-block";
-        renderMsgList();
-        alert("管理员登录成功");
-    }else{
-        alert("密码错误");
-    }
-}
-
-// 表情
-function renderEmoji(){
-    let panel = document.getElementById('emojiPanel');
-    panel.innerHTML = EMOJI_LIST.map(e=>`<span class="emoji-item" onclick="insertEmoji('${e}')">${e}</span>`).join('');
-}
-renderEmoji();
-function toggleEmoji(){
-    let p = document.getElementById('emojiPanel');
-    p.style.display = p.style.display === "flex" ? "none" : "flex";
-}
-function insertEmoji(e){
-    document.getElementById('msgContent').value += e;
-}
-
-// 图片压缩上传
-function selectImg(){
-    document.getElementById('imgUpload').click();
-}
-function previewImage(){
-    let file = document.getElementById('imgUpload').files[0];
-    if(!file) return;
-    if(file.size > 2*1024*1024){
-        alert("图片不能超过2MB");
-        return;
-    }
-    let reader = new FileReader();
-    reader.onload = function(e){
-        let img = new Image();
-        img.onload = function(){
-            let canvas = document.createElement('canvas');
-            let ctx = canvas.getContext('2d');
-            let maxW = 800;
-            let w = img.width, h = img.height;
-            if(w > maxW){ h = h * maxW / w; w = maxW; }
-            canvas.width = w; canvas.height = h;
-            ctx.drawImage(img,0,0,w,h);
-            uploadImgBase64 = canvas.toDataURL('image/jpeg',0.7);
-            let pre = document.getElementById('imgPreview');
-            pre.src = uploadImgBase64;
-            pre.style.display = "block";
-        };
-        img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-}
-
-// 读取云端共享数据（增加超时和重试）
-async function getCloudData(){
-    try {
-        let res = await axios.get(DB_URL, {
-            headers: { "X-Master-Key": DB_KEY },
-            timeout: 8000
-        });
-        if(res.data && Array.isArray(res.data.record)){
-            globalMsgList = res.data.record;
-        }else{
-            globalMsgList = [];
-        }
-        renderMsgList();
-    } catch (err) {
-        document.getElementById('msgList').innerHTML = `<div class="empty-tip">数据加载失败，请稍后再试</div>`;
-    }
-}
-
-// 保存数据到云端
-async function saveCloudData(){
-    await axios.put(DB_URL, globalMsgList, {
-        headers: { "X-Master-Key": DB_KEY }
-    });
-}
-
-// 渲染留言
-function renderMsgList(){
-    let dom = document.getElementById('msgList');
-    let arr = [...globalMsgList].reverse();
-    if(arr.length === 0){
-        dom.innerHTML = `<div class="empty-tip">暂无留言，快来发表第一条</div>`;
-        return;
-    }
-    dom.innerHTML = arr.map(item=>`
-        <div class="message-card">
-            <div class="name">${item.userName}</div>
-            <div class="time">${item.createTime}</div>
-            <div class="content">${item.content}</div>
-            ${item.imgUrl ? `<img src="${item.imgUrl}" class="msg-img">` : ''}
-            <div class="like-box" onclick="likeMessage('${item.id}')">❤️ ${item.likeCount||0}</div>
-            <div class="admin-operate" style="display:${isAdminLogin?'flex':'none'}">
-                <button class="btn btn-success" onclick="editMessage('${item.id}')">修改</button>
-                <button class="btn btn-danger" onclick="delMessage('${item.id}')">删除</button>
+<body class="bg-gray-50 min-h-screen font-sans text-text-primary">
+    <!-- 导航栏 -->
+    <header class="sticky top-0 z-50 glass-effect border-b border-gray-200 shadow-sm">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <i class="fa fa-comments text-primary text-2xl"></i>
+                <h1 class="text-xl font-bold text-primary">多人在线留言板</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle" class="btn-icon" aria-label="切换主题">
+                    <i class="fa fa-moon-o text-text-secondary"></i>
+                </button>
+                <button id="how-to-use" class="btn-icon" aria-label="使用帮助">
+                    <i class="fa fa-question-circle text-text-secondary"></i>
+                </button>
             </div>
         </div>
-    `).join('');
-}
+    </header>
 
-// 发布/修改留言
-async function publishMessage(){
-    let name = document.getElementById('userName').value.trim();
-    let content = document.getElementById('msgContent').value.trim();
-    if(!name){alert("请输入昵称");return;}
-    if(!content){alert("请输入留言内容");return;}
+    <!-- 主要内容区 -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- 留言表单 -->
+        <section class="mb-12 animate-fade-in">
+            <div class="bg-white rounded-xl shadow-md p-6 max-w-2xl mx-auto">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <i class="fa fa-pencil text-primary"></i>
+                    发表新留言
+                </h2>
+                <form id="message-form" class="space-y-4">
+                    <div>
+                        <label for="username" class="block text-sm font-medium text-text-secondary mb-1">昵称</label>
+                        <input 
+                            type="text" 
+                            id="username" 
+                            class="input-field" 
+                            placeholder="请输入您的昵称" 
+                            maxlength="20" 
+                            required
+                        >
+                    </div>
+                    <div>
+                        <label for="message-content" class="block text-sm font-medium text-text-secondary mb-1">留言内容</label>
+                        <textarea 
+                            id="message-content" 
+                            rows="4" 
+                            class="input-field resize-none" 
+                            placeholder="分享您的想法..." 
+                            maxlength="500" 
+                            required
+                        ></textarea>
+                        <div class="text-right text-xs text-text-secondary mt-1">
+                            <span id="char-count">0</span>/500
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="btn-primary flex items-center gap-2">
+                            <i class="fa fa-paper-plane"></i>
+                            发布留言
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
 
-    if(editMsgId){
-        let idx = globalMsgList.findIndex(x=>x.id === editMsgId);
-        if(idx > -1){
-            globalMsgList[idx].content = content;
-            globalMsgList[idx].imgUrl = uploadImgBase64;
+        <!-- 留言统计 -->
+        <section class="mb-8">
+            <div class="bg-white rounded-xl shadow-md p-6 max-w-2xl mx-auto">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xl font-bold flex items-center gap-2">
+                        <i class="fa fa-comments-o text-primary"></i>
+                        留言墙
+                    </h2>
+                    <div class="text-sm text-text-secondary">
+                        共 <span id="message-count" class="font-semibold text-primary">0</span> 条留言
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 留言列表 -->
+        <section id="messages-container" class="space-y-4 max-w-4xl mx-auto">
+            <!-- 留言将通过JavaScript动态添加 -->
+            <div id="no-messages" class="text-center py-12">
+                <div class="text-6xl text-gray-300 mb-4">
+                    <i class="fa fa-comment-o"></i>
+                </div>
+                <h3 class="text-xl font-medium text-text-secondary mb-2">暂无留言</h3>
+                <p class="text-text-secondary">成为第一个留言的人吧！</p>
+            </div>
+        </section>
+
+        <!-- 加载更多按钮 -->
+        <div class="text-center mt-8" id="load-more-container" style="display: none;">
+            <button id="load-more" class="btn-secondary flex items-center gap-2 mx-auto">
+                <i class="fa fa-refresh"></i>
+                加载更多
+            </button>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-white border-t border-gray-200 py-6 mt-12">
+        <div class="container mx-auto px-4 text-center text-text-secondary text-sm">
+            <p>© 2025 多人在线留言板 | 分享你的想法，连接更多朋友</p>
+        </div>
+    </footer>
+
+    <!-- 帮助模态框 -->
+    <div id="help-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-xl shadow-xl p-6 max-w-md w-full mx-4 animate-slide-up">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold">使用帮助</h3>
+                <button id="close-help" class="btn-icon">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <h4 class="font-medium text-primary">如何发表留言？</h4>
+                    <p class="text-text-secondary">在页面上方的表单中输入您的昵称和留言内容，然后点击"发布留言"按钮。</p>
+                </div>
+                <div>
+                    <h4 class="font-medium text-primary">如何删除自己的留言？</h4>
+                    <p class="text-text-secondary">在您发表的留言卡片右下角，点击删除图标即可删除。</p>
+                </div>
+                <div>
+                    <h4 class="font-medium text-primary">如何对留言添加表情反应？</h4>
+                    <p class="text-text-secondary">在每条留言下方，点击您想要添加的表情图标即可。再次点击可以取消。</p>
+                </div>
+                <div>
+                    <h4 class="font-medium text-primary">数据如何保存？</h4>
+                    <p class="text-text-secondary">留言数据保存在您的浏览器本地，清除浏览器数据会导致留言丢失。</p>
+                </div>
+            </div>
+            <div class="mt-6 text-center">
+                <button id="got-it" class="btn-primary">我知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // 全局变量
+        const MESSAGES_PER_PAGE = 10;
+        let currentPage = 1;
+        let messages = [];
+        let darkMode = false;
+        let currentUser = '';
+
+        // DOM 元素
+        const messageForm = document.getElementById('message-form');
+        const usernameInput = document.getElementById('username');
+        const messageContentInput = document.getElementById('message-content');
+        const charCount = document.getElementById('char-count');
+        const messagesContainer = document.getElementById('messages-container');
+        const noMessages = document.getElementById('no-messages');
+        const messageCount = document.getElementById('message-count');
+        const loadMoreContainer = document.getElementById('load-more-container');
+        const loadMoreBtn = document.getElementById('load-more');
+        const themeToggle = document.getElementById('theme-toggle');
+        const howToUseBtn = document.getElementById('how-to-use');
+        const helpModal = document.getElementById('help-modal');
+        const closeHelpBtn = document.getElementById('close-help');
+        const gotItBtn = document.getElementById('got-it');
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 加载本地存储的留言
+            loadMessages();
+            
+            // 渲染留言列表
+            renderMessages();
+            
+            // 更新留言计数
+            updateMessageCount();
+            
+            // 检查是否有保存的用户名
+            const savedUsername = localStorage.getItem('username');
+            if (savedUsername) {
+                usernameInput.value = savedUsername;
+                currentUser = savedUsername;
+            }
+            
+            // 检查主题设置
+            const savedTheme = localStorage.getItem('darkMode');
+            if (savedTheme === 'true') {
+                toggleDarkMode();
+            }
+            
+            // 设置字符计数器
+            messageContentInput.addEventListener('input', () => {
+                charCount.textContent = messageContentInput.value.length;
+            });
+            
+            // 设置表单提交事件
+            messageForm.addEventListener('submit', handleMessageSubmit);
+            
+            // 设置加载更多按钮事件
+            loadMoreBtn.addEventListener('click', loadMoreMessages);
+            
+            // 设置主题切换按钮事件
+            themeToggle.addEventListener('click', toggleDarkMode);
+            
+            // 设置帮助按钮事件
+            howToUseBtn.addEventListener('click', () => {
+                helpModal.classList.remove('hidden');
+            });
+            
+            // 设置关闭帮助模态框事件
+            closeHelpBtn.addEventListener('click', () => {
+                helpModal.classList.add('hidden');
+            });
+            
+            gotItBtn.addEventListener('click', () => {
+                helpModal.classList.add('hidden');
+            });
+            
+            // 点击模态框背景关闭
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) {
+                    helpModal.classList.add('hidden');
+                }
+            });
+            
+            // 定期检查新留言（模拟实时更新）
+            setInterval(checkForNewMessages, 5000);
+        });
+
+        // 加载留言数据
+        function loadMessages() {
+            const savedMessages = localStorage.getItem('messages');
+            if (savedMessages) {
+                messages = JSON.parse(savedMessages);
+                // 按时间戳降序排序
+                messages.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            }
         }
-        editMsgId = null;
-        alert("修改成功，所有人可见");
-    }else{
-        let newMsg = {
-            id: Date.now().toString(),
-            userName: name,
-            content: content,
-            imgUrl: uploadImgBase64,
-            likeCount: 0,
-            createTime: new Date().toLocaleString()
-        };
-        globalMsgList.push(newMsg);
-        alert("发布成功，所有人可见");
-    }
 
-    // 清空
-    document.getElementById('msgContent').value = "";
-    uploadImgBase64 = "";
-    document.getElementById('imgPreview').style.display = "none";
-    document.getElementById('imgUpload').value = "";
+        // 保存留言数据
+        function saveMessages() {
+            localStorage.setItem('messages', JSON.stringify(messages));
+        }
 
-    await saveCloudData();
-    renderMsgList();
-}
+        // 处理留言提交
+        function handleMessageSubmit(e) {
+            e.preventDefault();
+            
+            const username = usernameInput.value.trim();
+            const content = messageContentInput.value.trim();
+            
+            if (!username || !content) {
+                alert('请填写昵称和留言内容');
+                return;
+            }
+            
+            // 保存用户名
+            localStorage.setItem('username', username);
+            currentUser = username;
+            
+            // 创建新留言对象
+            const newMessage = {
+                id: generateId(),
+                username,
+                content,
+                timestamp: new Date().toISOString(),
+                reactions: {
+                    like: 0,
+                    love: 0,
+                    laugh: 0,
+                    sad: 0
+                },
+                userReactions: {} // 存储每个用户的反应
+            };
+            
+            // 添加到留言数组开头
+            messages.unshift(newMessage);
+            
+            // 保存留言
+            saveMessages();
+            
+            // 重置表单
+            messageForm.reset();
+            charCount.textContent = '0';
+            
+            // 重置分页
+            currentPage = 1;
+            
+            // 重新渲染留言列表
+            renderMessages();
+            
+            // 更新留言计数
+            updateMessageCount();
+            
+            // 显示成功提示
+            showNotification('留言发布成功！', 'success');
+        }
 
-// 点赞
-async function likeMessage(id){
-    let item = globalMsgList.find(x=>x.id === id);
-    if(item){
-        item.likeCount = (item.likeCount || 0) + 1;
-        await saveCloudData();
-        renderMsgList();
-    }
-}
+        // 渲染留言列表
+        function renderMessages() {
+            // 清空留言容器
+            messagesContainer.innerHTML = '';
+            
+            // 检查是否有留言
+            if (messages.length === 0) {
+                noMessages.classList.remove('hidden');
+                loadMoreContainer.style.display = 'none';
+                return;
+            }
+            
+            // 隐藏无留言提示
+            noMessages.classList.add('hidden');
+            
+            // 计算要显示的留言
+            const startIndex = 0;
+            const endIndex = currentPage * MESSAGES_PER_PAGE;
+            const messagesToShow = messages.slice(startIndex, endIndex);
+            
+            // 创建留言元素
+            messagesToShow.forEach((message, index) => {
+                const messageElement = createMessageElement(message, index);
+                messagesContainer.appendChild(messageElement);
+            });
+            
+            // 显示或隐藏加载更多按钮
+            if (messages.length > endIndex) {
+                loadMoreContainer.style.display = 'block';
+            } else {
+                loadMoreContainer.style.display = 'none';
+            }
+        }
 
-// 编辑回填
-function editMessage(id){
-    let msg = globalMsgList.find(x=>x.id === id);
-    if(!msg) return;
-    document.getElementById('userName').value = msg.userName;
-    document.getElementById('msgContent').value = msg.content;
-    uploadImgBase64 = msg.imgUrl || "";
-    if(msg.imgUrl){
-        document.getElementById('imgPreview').src = msg.imgUrl;
-        document.getElementById('imgPreview').style.display = "block";
-    }
-    editMsgId = id;
-    alert("已载入留言，编辑后发布即可同步给所有人");
-}
+        // 创建留言元素
+        function createMessageElement(message, index) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'bg-white rounded-xl shadow-md p-6 animate-fade-in';
+            messageDiv.style.animationDelay = `${index * 0.1}s`;
+            
+            // 格式化时间
+            const formattedDate = formatDate(message.timestamp);
+            
+            // 检查当前用户是否对该留言有反应
+            const userReactions = message.userReactions && message.userReactions[currentUser] 
+                ? message.userReactions[currentUser] 
+                : {};
+            
+            // 构建留言HTML
+            messageDiv.innerHTML = `
+                <div class="flex justify-between items-start mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-primary bg-opacity-10 flex items-center justify-center text-primary font-bold">
+                            ${message.username.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <h3 class="font-medium">${message.username}</h3>
+                            <p class="text-xs text-text-secondary">${formattedDate}</p>
+                        </div>
+                    </div>
+                    ${message.username === currentUser ? `
+                        <button class="delete-btn btn-icon text-text-secondary hover:text-red-500" data-id="${message.id}">
+                            <i class="fa fa-trash-o"></i>
+                        </button>
+                    ` : ''}
+                </div>
+                <div class="mb-4">
+                    <p class="text-text-primary whitespace-pre-wrap">${escapeHtml(message.content)}</p>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <button class="reaction-btn ${userReactions.like ? 'reaction-btn-active' : ''}" 
+                            data-id="${message.id}" 
+                            data-type="like">
+                        <i class="fa fa-thumbs-up"></i>
+                        <span>${message.reactions.like}</span>
+                    </button>
+                    <button class="reaction-btn ${userReactions.love ? 'reaction-btn-active' : ''}" 
+                            data-id="${message.id}" 
+                            data-type="love">
+                        <i class="fa fa-heart"></i>
+                        <span>${message.reactions.love}</span>
+                    </button>
+                    <button class="reaction-btn ${userReactions.laugh ? 'reaction-btn-active' : ''}" 
+                            data-id="${message.id}" 
+                            data-type="laugh">
+                        <i class="fa fa-smile-o"></i>
+                        <span>${message.reactions.laugh}</span>
+                    </button>
+                    <button class="reaction-btn ${userReactions.sad ? 'reaction-btn-active' : ''}" 
+                            data-id="${message.id}" 
+                            data-type="sad">
+                        <i class="fa fa-frown-o"></i>
+                        <span>${message.reactions.sad}</span>
+                    </button>
+                </div>
+            `;
+            
+            // 添加删除按钮事件
+            const deleteBtn = messageDiv.querySelector('.delete-btn');
+            if (deleteBtn) {
+                deleteBtn.addEventListener('click', () => {
+                    deleteMessage(message.id);
+                });
+            }
+            
+            // 添加表情反应按钮事件
+            const reactionBtns = messageDiv.querySelectorAll('.reaction-btn');
+            reactionBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    addReaction(message.id, btn.dataset.type);
+                });
+            });
+            
+            return messageDiv;
+        }
 
-// 删除留言
-async function delMessage(id){
-    if(!confirm("确定删除？所有人都将同步删除")) return;
-    globalMsgList = globalMsgList.filter(x=>x.id !== id);
-    await saveCloudData();
-    renderMsgList();
-    alert("已删除，所有人同步更新");
-}
+        // 删除留言
+        function deleteMessage(id) {
+            if (confirm('确定要删除这条留言吗？')) {
+                const index = messages.findIndex(msg => msg.id === id);
+                if (index !== -1) {
+                    messages.splice(index, 1);
+                    saveMessages();
+                    renderMessages();
+                    updateMessageCount();
+                    showNotification('留言已删除', 'success');
+                }
+            }
+        }
 
-// 页面加载
-window.onload = function(){
-    getCloudData();
-    // 自动刷新同步（10秒）
-    setInterval(getCloudData, 10000);
-};
-</script>
+        // 添加表情反应
+        function addReaction(id, type) {
+            const message = messages.find(msg => msg.id === id);
+            if (!message) return;
+            
+            // 确保userReactions对象存在
+            if (!message.userReactions) {
+                message.userReactions = {};
+            }
+            
+            if (!message.userReactions[currentUser]) {
+                message.userReactions[currentUser] = {};
+            }
+            
+            const userHasReacted = message.userReactions[currentUser][type];
+            
+            if (userHasReacted) {
+                // 取消反应
+                message.reactions[type]--;
+                message.userReactions[currentUser][type] = false;
+            } else {
+                // 添加反应
+                message.reactions[type]++;
+                message.userReactions[currentUser][type] = true;
+            }
+            
+            // 保存更新后的留言
+            saveMessages();
+            
+            // 重新渲染留言列表
+            renderMessages();
+        }
+
+        // 加载更多留言
+        function loadMoreMessages() {
+            currentPage++;
+            renderMessages();
+        }
+
+        // 更新留言计数
+        function updateMessageCount() {
+            messageCount.textContent = messages.length;
+        }
+
+        // 切换深色模式
+        function toggleDarkMode() {
+            darkMode = !darkMode;
+            document.documentElement.classList.toggle('dark');
+            
+            if (darkMode) {
+                document.body.classList.add('bg-gray-900');
+                document.body.classList.remove('bg-gray-50');
+                themeToggle.innerHTML = '<i class="fa fa-sun-o text-yellow-400"></i>';
+            } else {
+                document.body.classList.remove('bg-gray-900');
+                document.body.classList.add('bg-gray-50');
+                themeToggle.innerHTML = '<i class="fa fa-moon-o text-text-secondary"></i>';
+            }
+            
+            // 保存主题设置
+            localStorage.setItem('darkMode', darkMode);
+        }
+
+        // 检查新留言（模拟实时更新）
+        function checkForNewMessages() {
+            const savedMessages = localStorage.getItem('messages');
+            if (savedMessages) {
+                const parsedMessages = JSON.parse(savedMessages);
+                
+                // 检查是否有新留言
+                if (parsedMessages.length > messages.length) {
+                    // 更新留言数组
+                    messages = parsedMessages;
+                    messages.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    
+                    // 重新渲染留言列表
+                    renderMessages();
+                    
+                    // 更新留言计数
+                    updateMessageCount();
+                    
+                    // 显示新留言通知
+                    showNotification(`有 ${parsedMessages.length - messages.length} 条新留言！`, 'info');
+                }
+            }
+        }
+
+        // 生成唯一ID
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+        }
+
+        // 格式化日期
+        function formatDate(timestamp) {
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMs / 3600000);
+            const diffDays = Math.floor(diffMs / 86400000);
+            
+            if (diffMins < 1) {
+                return '刚刚';
+            } else if (diffMins < 60) {
+                return `${diffMins}分钟前`;
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`;
+            } else if (diffDays < 7) {
+                return `${diffDays}天前`;
+            } else {
+                return date.toLocaleDateString('zh-CN');
+            }
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 显示通知
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg z-50 animate-fade-in ${
+                type === 'success' ? 'bg-green-500 text-white' : 
+                type === 'error' ? 'bg-red-500 text-white' : 
+                'bg-blue-500 text-white'
+            }`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 500);
+            }, 3000);
+        }
+    </script>
 </body>
 </html>
